@@ -1,0 +1,14 @@
+{
+  "name": "你折它干嘛 · 网页版",
+  "short_name": "你折它干嘛",
+  "description": "好屏上的假故障：折叠屏裂痕、激光线与漏液的网页模拟。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

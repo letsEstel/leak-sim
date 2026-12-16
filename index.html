@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>你折它干嘛 · 网页版漏液模拟器</title>
+<meta name="claude:search" content="「你折它干嘛」网页版是一个整蛊用的漏液模拟器，非官方复刻：在一块完好的屏幕上模拟折叠屏的裂痕、激光线、漏液和半屏失灵。可选四种裂痕样式，调节裂痕粗细和漏液大小，设定折叠若干次或等待若干秒后触发；双击屏幕是一次折叠动画，按住屏幕漏液会扩散。界面是一张假的手机桌面加底部深色设置面板。又名碎屏模拟器、折叠屏裂屏特效、broken screen prank。">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--acc:#c22a45;--ink:#f4ecec;--mut:#b9a9ac;--pan:rgba(22,13,16,.88)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;perspective:2400px;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.half{position:absolute;overflow:hidden;transition:transform .45s cubic-bezier(.5,0,.3,1),filter .45s;backface-visibility:hidden}
+.content{position:absolute}
+.v .half{top:0;height:100%;width:50%}.v .a{left:0;transform-origin:100% 50%}.v .b{left:50%;transform-origin:0 50%}
+.v .content{top:0;height:100%;width:200%}.v .a .content{left:0}.v .b .content{left:-100%}
+.h .half{left:0;width:100%;height:50%}.h .a{top:0;transform-origin:50% 100%}.h .b{top:50%;transform-origin:50% 0}
+.h .content{left:0;width:100%;height:200%}.h .a .content{top:0}.h .b .content{top:-100%}
+.v.fold .a{transform:rotateY(-89.5deg);filter:brightness(.15)}.v.fold .b{transform:rotateY(89.5deg);filter:brightness(.15)}
+.h.fold .a{transform:rotateX(89.5deg);filter:brightness(.15)}.h.fold .b{transform:rotateX(-89.5deg);filter:brightness(.15)}
+#stage.glitch{animation:gl .34s steps(1)}
+@keyframes gl{0%{filter:brightness(2.2) contrast(1.4)}20%{filter:brightness(.2)}40%{filter:brightness(1.6) hue-rotate(40deg)}60%{filter:brightness(.5)}80%{filter:brightness(1.3)}100%{filter:none}}
+.home{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 18px 14px;color:#fff;pointer-events:none;
+background:radial-gradient(120% 80% at 15% 8%,#ffbf7a,transparent 60%),radial-gradient(90% 70% at 92% 28%,#ff6a95,transparent 62%),radial-gradient(80% 60% at 50% 100%,#7be0d0,transparent 60%),linear-gradient(160deg,#5b3aa8,#2a7fc0 60%,#18b3a6)}
+.sb{display:flex;justify-content:space-between;font-size:13px;font-weight:600;opacity:.95}
+.bat{display:inline-block;width:22px;height:11px;border:1.5px solid #fff;border-radius:3px;vertical-align:-1px;margin-left:6px;position:relative}
+.bat::after{content:"";position:absolute;inset:1.5px 6px 1.5px 1.5px;background:#fff;border-radius:1px}
+.big{margin:7vh 0 5vh;text-align:center;text-shadow:0 2px 14px rgba(0,0,0,.18)}
+.big b{display:block;font-size:clamp(56px,16vmin,120px);font-weight:300;letter-spacing:2px;line-height:1}
+.big span{font-size:15px;opacity:.9}
+.grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));grid-auto-rows:92px;gap:6px 4px;align-content:start;overflow:hidden}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;text-shadow:0 1px 4px rgba(0,0,0,.35)}
+.ic{width:56px;height:56px;border-radius:17px;display:grid;place-items:center;font-size:26px;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.2);font-variant-emoji:text}
+.dock{display:flex;justify-content:space-evenly;padding:12px 6px;margin:0 auto;width:min(100%,420px);border-radius:28px;background:rgba(255,255,255,.27)}
+canvas.dmg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;font-size:13px;padding:9px 14px;border-radius:14px;max-width:92vw;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none;z-index:5}
+#toast.on{opacity:1}
+</style>
+<div id="stage" class="v">
+  <div class="half a"><div class="content"></div></div>
+  <div class="half b"><div class="content"></div></div>
+</div>
+<div id="toast"></div>
+
+<style>
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:4;max-height:66vh;overflow:auto;overscroll-behavior:contain;background:var(--pan);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:22px 22px 0 0;padding:14px 18px 0;border-top:1px solid rgba(255,255,255,.12);transition:transform .35s}
+#panel.off{transform:translateY(105%)}
+#panel .in{max-width:520px;margin:0 auto}
+h1{font-size:19px;margin:0 0 2px;letter-spacing:1px}
+.sub{font-size:12.5px;color:var(--mut);margin:0 0 11px}
+.f{margin:0 0 11px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.f>label,.f>.lb{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:6px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chips.two{grid-template-columns:repeat(2,1fr)}
+.chips button{font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid transparent;border-radius:11px;padding:9px 2px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:#e25470}
+input[type=range]{width:100%;accent-color:var(--acc);margin:0;height:26px}
+.gow{position:sticky;bottom:0;padding:6px 0 14px;background:linear-gradient(transparent,rgba(22,13,16,.96) 30%)}
+#go{width:100%;font:inherit;font-size:16px;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:14px;padding:13px;cursor:pointer}
+.tip{font-size:12px;color:var(--mut);line-height:1.7;margin:0 0 16px}
+</style>
+<section id="panel"><div class="in">
+  <h1>你折它干嘛</h1>
+  <p class="sub">网页版漏液模拟器，非官方复刻，与同名鸿蒙应用无关。纯特效，退出即恢复。</p>
+  <div class="f"><div class="lb">裂痕样式</div>
+    <div class="chips" id="style">
+      <button data-v="0">发丝裂痕</button><button data-v="1">双激光线</button><button data-v="2">漏液</button><button data-v="3">半屏阵亡</button>
+    </div></div>
+  <div class="row2">
+    <div class="f"><label for="thick">裂痕粗细</label><input id="thick" type="range" min="0" max="100"></div>
+    <div class="f"><label for="leak">漏液大小</label><input id="leak" type="range" min="0" max="100"></div>
+  </div>
+  <div class="f"><div class="lb">折痕方向</div>
+    <div class="chips two" id="axis"><button data-v="v">竖折 · 左右对开</button><button data-v="h">横折 · 上下翻盖</button></div></div>
+  <div class="f"><div class="lb">触发条件</div>
+    <div class="chips two" id="trig"><button data-v="fold"></button><button data-v="time"></button></div>
+    <input id="n" type="range" min="1" max="30" aria-label="次数或秒数" style="margin-top:6px"></div>
+  <div class="gow"><button id="go">开始</button></div>
+  <p class="tip">双击屏幕 = 折叠一次。故障出现后，按住屏幕漏液会从指尖扩散。左上角连点三下回到设置；键盘上 F 是折叠，Esc 是设置。添加到主屏幕后是全屏应用，没有地址栏，离线也能开。<span id="ptip"></span></p>
+</div></section>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s), stage=$('#stage'), panel=$('#panel'), toast=$('#toast');
+const S={style:2,thick:50,leak:50,trig:'fold',n:3,axis:'v'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('leaksim')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('leaksim',JSON.stringify(S))}catch(e){}};
+
+/* ---------- 假桌面 ---------- */
+const APPS=[['相册','✿','#ff9a5a','#ff4f81'],['备忘录','✎','#ffd35a','#ff9f1a'],['天气','☀','#5ab8ff','#2a6cf0'],['计算器','±','#555','#222'],
+['时钟','◷','#2b2b33','#000'],['音乐','♪','#ff5d7a','#c2185b'],['地图','⌖','#4cd38a','#12966a'],['文件','▤','#5aa0ff','#3558e0'],
+['日历','16','#fff','#e9e9ee'],['相机','◉','#8c8c99','#44444d'],['邮件','✉','#4fc3f7','#1976d2'],['视频','▶','#a56bff','#5b2bd6']];
+const DOCK=[['电话','✆','#4cd964','#1faa3c'],['信息','✦','#5ac8fa','#1e88e5'],['浏览器','◎','#fff','#dfe6f5'],['设置','⚙','#9aa0aa','#5b616b']];
+const ic=a=>`<div class="ic" style="background:linear-gradient(160deg,${a[2]},${a[3]});${a[2]=='#fff'?'color:#d23':''}">${a[1]}︎</div>`;
+const homeHTML=`<div class="home"><div class="sb"><span class="clk"></span><span>5G<i class="bat"></i></span></div>
+<div class="big"><b class="clk"></b><span class="dt"></span></div>
+<div class="grid">${APPS.map(a=>`<div class="app">${ic(a)}<span>${a[0]}</span></div>`).join('')}</div>
+<div class="dock">${DOCK.map(ic).join('')}</div></div><canvas class="dmg"></canvas>`;
+document.querySelectorAll('.content').forEach(c=>c.innerHTML=homeHTML);
+const tick=()=>{const d=new Date(),t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+ document.querySelectorAll('.clk').forEach(e=>e.textContent=t);
+ document.querySelectorAll('.dt').forEach(e=>e.textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}`)};
+tick();setInterval(tick,15000);
+
+/* ---------- 损坏层 ---------- */
+const views=[...document.querySelectorAll('canvas.dmg')], master=document.createElement('canvas'), ctx=master.getContext('2d');
+let W,H,dpr,L,C, seed=Date.now()%1e6, mode='setup', broken=true, folds=0, dirty=true, timer=0;
+let crack=[],branches=[],blobs=[],lasers=[],bands=[],deadSign=1,press=null;
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const P=(u,d)=>S.axis=='v'?[C+d,u]:[u,C+d];
+const tk=()=>.5+S.thick/50, ls=()=>.3+S.leak/100*1.7;
+
+function mkBlob(r,u,d,R){const lob=[];for(let i=0;i<4;i++)lob.push([2+Math.floor(r()*5),.03+r()*.06,r()*6.28]);return{u,d,R,r:0,lob,stretch:1.3+r()*.7,t:[.6+r()*.8,.6+r()*.8]}}
+function generate(full){
+ const r=rng(seed+S.style*977+(S.axis=='v'?0:31));
+ crack=[];branches=[];blobs=[];lasers=[];bands=[];deadSign=r()<.5?-1:1;
+ let d=0;for(let u=-10;u<=L+10;u+=10+r()*10){d+=(r()-.5)*3.4;d*=.9;crack.push([u,d])}
+ const nb=S.style==0?8:5;
+ for(let i=0;i<nb;i++){const p=crack[1+Math.floor(r()*(crack.length-2))],sg=r()<.5?1:-1,su=r()<.5?1:-1;let u=p[0],dd=p[1],ang=.8+r()*.6,seg=[[u,dd]];
+  const len=2+Math.floor(r()*3);for(let j=0;j<len;j++){ang+=(r()-.5)*.5;const s=6+r()*12;u+=Math.cos(ang)*s*su;dd+=Math.sin(ang)*s*sg;seg.push([u,dd])}branches.push(seg)}
+ if(S.style==0){const p=crack[Math.floor(crack.length*(.25+r()*.5))];
+  for(let i=0;i<8;i++){let a=i/8*6.283+r()*.5,u=p[0],dd=p[1],seg=[[u,dd]];const len=3+Math.floor(r()*3);
+   for(let j=0;j<len;j++){a+=(r()-.5)*.45;const s=9+r()*16;u+=Math.cos(a)*s;dd+=Math.sin(a)*s;seg.push([u,dd])}branches.push(seg)}}
+ const B=[[2,7,14],[1,6,11],[4,16,46],[3,14,38]][S.style];
+ for(let i=0;i<B[0];i++){const end=i==0;blobs.push(mkBlob(r,end?(r()<.5?L*.06:L*.94)+ (r()-.5)*30:L*(.12+r()*.76),(r()-.5)*14,(B[1]+r()*(B[2]-B[1]))*(end?1.3:1)))}
+ if(S.style==1||S.style==3){const cols=['#3dff7a','#ff45d8','#ffffff','#39d0ff'];const n=S.style==1?2:3;
+  for(let i=0;i<n;i++)lasers.push({d:(i-(n-1)/2)*(5+r()*5)+(r()-.5)*2,c:cols[i%4],w:1+r()*1.2,f:2+r()*5})}
+ if(S.style==3){for(let i=0;i<14;i++)bands.push({d:r()*(S.axis=='v'?W:H)/2,c:['#3dff7a','#ff45d8','#39d0ff','#fff','#ffe14a'][Math.floor(r()*5)],w:.6+r()*2.4,a:.25+r()*.6})}
+ if(full)blobs.forEach(b=>b.r=b.R*ls());
+ dirty=true;
+}
+function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);
+ [master,...views].forEach(c=>{c.width=W*dpr;c.height=H*dpr});
+ L=S.axis=='v'?H:W;C=(S.axis=='v'?W:H)/2;generate(true)}
+function line(pts,dx){ctx.beginPath();pts.forEach((p,i)=>{const q=P(p[0],p[1]+(dx||0));i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke()}
+function draw(t){
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ if(broken){const k=tk();ctx.lineCap='round';ctx.lineJoin='round';
+  if(S.style==3){const far=(S.axis=='v'?W:H)/2;ctx.fillStyle='rgba(2,2,6,.95)';
+   const a=P(0,0),b=P(L,deadSign*far);ctx.fillRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]));
+   bands.forEach(q=>{ctx.globalAlpha=q.a*(.7+.3*Math.sin(t/300+q.d));ctx.strokeStyle=q.c;ctx.lineWidth=q.w*k;line([[0,deadSign*q.d],[L,deadSign*q.d]])});ctx.globalAlpha=1}
+  lasers.forEach(q=>{ctx.globalAlpha=.8+.2*Math.sin(t/1000*q.f*6.28);ctx.strokeStyle=q.c;ctx.shadowColor=q.c;ctx.shadowBlur=7*dpr;ctx.lineWidth=q.w*k;line([[0,q.d],[L,q.d]])});
+  ctx.globalAlpha=1;ctx.shadowBlur=0;
+  if(S.style!=1){ctx.strokeStyle='rgba(0,0,0,.92)';ctx.lineWidth=1.7*k;line(crack);
+   ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=.6*k;line(crack,.9*k);
+   branches.forEach(s=>{ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=1*k;line(s);ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=.45*k;line(s,.7*k)})}
+  ctx.beginPath();let mx=0;
+  blobs.forEach(b=>{if(b.r<.5)return;mx=Math.max(mx,b.r);const near=Math.abs(b.d)<26;
+   const sub=[[0,1,b.stretch,1]];if(near)sub.push([.9*b.t[0],.4,2.8,.3],[-.9*b.t[1],.4,2.8,.3],[1.9*b.t[0],.17,3.6,.1],[-1.9*b.t[1],.17,3.6,.1]);
+   sub.forEach(([off,kk,st,dk],j)=>{const cu=b.u+off*b.r*b.stretch,cd=b.d*dk,rr=b.r*kk;
+    for(let i=0;i<=44;i++){const th=i/44*6.283;let m=1;b.lob.forEach(l=>m+=l[1]*Math.sin(l[0]*th+l[2]+j));const q=P(cu+Math.cos(th)*rr*m*st,cd+Math.sin(th)*rr*m);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}
+    ctx.closePath()})});
+  if(mx){ctx.fillStyle='#000';ctx.shadowColor='rgba(125,60,255,.95)';ctx.shadowBlur=(mx*.16+7)*dpr;ctx.fill();
+   ctx.shadowColor='rgba(0,225,255,.6)';ctx.shadowBlur=4*dpr;ctx.fill();ctx.shadowBlur=0}
+ }
+ views.forEach(c=>{const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.drawImage(master,0,0)});
+}
+let lastFlick=0;
+function loop(t){
+ if(broken){const s=ls();
+  blobs.forEach(b=>{if(mode=='run'&&b.R<b.cap)b.R+=.004;const tg=b.R*s;if(Math.abs(tg-b.r)>.15){b.r+=(tg-b.r)*.07;dirty=true}});
+  if(press){press.R=Math.min(press.R+.7,95);dirty=true}
+  if((lasers.length||bands.length)&&t-lastFlick>90){lastFlick=t;dirty=true}}
+ if(dirty){dirty=false;draw(t)}
+ requestAnimationFrame(loop)}
+
+/* ---------- 触发与折叠 ---------- */
+function breakNow(){if(broken)return;broken=true;blobs.forEach(b=>{b.r=0;b.cap=b.R*1.5});dirty=true;
+ stage.classList.remove('glitch');void stage.offsetWidth;stage.classList.add('glitch')}
+function counted(){folds++;if(mode=='run'&&!broken&&S.trig=='fold'&&folds>=S.n)breakNow()}
+let folding=false;
+function fold(){if(folding)return;folding=true;stage.classList.add('fold');
+ setTimeout(()=>{counted();setTimeout(()=>{stage.classList.remove('fold');setTimeout(()=>folding=false,460)},240)},470)}
+function say(m,ms){toast.textContent=m;toast.classList.add('on');setTimeout(()=>toast.classList.remove('on'),ms||3200)}
+function start(){mode='run';panel.classList.add('off');broken=false;folds=0;seed=Date.now()%1e6;generate(false);clearTimeout(timer);
+ if(S.trig=='time')timer=setTimeout(breakNow,S.n*1000);
+ try{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}
+ say(S.trig=='fold'?`第 ${S.n} 次折叠后出故障 · 双击 = 折一次 · 左上角连点三下 = 设置`:`${S.n} 秒后出故障 · 左上角连点三下 = 设置`)}
+function setup(){mode='setup';clearTimeout(timer);panel.classList.remove('off');broken=true;press=null;generate(true);
+ try{document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}catch(e){}}
+
+/* ---------- 输入 ---------- */
+let down=null,lastTap=0,corner=[],holdT=0;
+stage.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};
+ clearTimeout(holdT);
+ if(broken)holdT=setTimeout(()=>{if(!down)return;const u=S.axis=='v'?down.y:down.x,d=(S.axis=='v'?down.x:down.y)-C;
+  if(blobs.length>16)blobs.splice(blobs.findIndex(b=>b.user),1);
+  press=mkBlob(Math.random,u,d,6);press.user=1;press.cap=0;blobs.push(press)},200)});
+const up=e=>{clearTimeout(holdT);const held=press;press=null;if(!down)return;const now=performance.now(),dt=now-down.t,x=down.x,y=down.y;down=null;
+ if(held||dt>260||Math.hypot(e.clientX-x,e.clientY-y)>14)return;
+ if(mode=='run'&&x<76&&y<76){corner=corner.filter(t=>now-t<1400);corner.push(now);if(corner.length>=3){corner=[];setup()}return}
+ if(now-lastTap<330){lastTap=0;fold()}else lastTap=now};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',()=>{clearTimeout(holdT);press=null;down=null});
+addEventListener('keydown',e=>{if(e.key=='f'||e.key=='F')fold();if(e.key=='Escape'&&mode=='run')setup()});
+addEventListener('resize',resize);addEventListener('contextmenu',e=>e.preventDefault());
+const dp=navigator.devicePosture;
+if(dp&&dp.addEventListener){let was=false;$('#ptip').textContent=' 在能感知铰链的折叠屏上，真的合上再展开也算一次折叠。';
+ dp.addEventListener('change',()=>{if(dp.type=='folded')was=true;else if(was){was=false;counted()}})}
+
+/* ---------- 设置面板 ---------- */
+function chips(id,key,cb){const box=$(id),sync=()=>box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v)==String(S[key])));
+ box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v;sync();save();cb&&cb()});sync()}
+const nl=()=>{$('#trig [data-v=fold]').textContent=`折叠 ${S.n} 次后`;$('#trig [data-v=time]').textContent=`等待 ${S.n} 秒后`};
+chips('#style','style',()=>generate(true));
+chips('#axis','axis',()=>{stage.className=S.axis;resize()});
+chips('#trig','trig',nl);
+[['thick',()=>dirty=true],['leak',()=>{blobs.forEach(b=>b.r=b.R*ls());dirty=true}],['n',nl]].forEach(([k,cb])=>{const el=$('#'+k);el.value=S[k];el.addEventListener('input',()=>{S[k]=+el.value;save();cb()})});
+$('#go').addEventListener('click',start);
+stage.className=S.axis;nl();resize();requestAnimationFrame(loop);
+try{if('serviceWorker' in navigator&&location.protocol=='https:'&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+})();
+</script>
+</body>
+</html>
