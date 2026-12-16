@@ -78,11 +78,16 @@ details{margin:0 0 6px}summary{font-size:13px;color:var(--mut);padding:4px 0 10p
 input[type=range]{width:100%;accent-color:var(--acc);margin:0;height:26px}
 .gow{position:sticky;bottom:0;padding:6px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(22,13,16,.96) 30%)}
 #go{width:100%;font:inherit;font-size:16px;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:14px;padding:13px;cursor:pointer}
+.inst{display:flex;align-items:center;gap:8px;font-size:12.5px;line-height:1.5;color:var(--ink);background:rgba(194,42,69,.16);border:1px solid rgba(226,84,112,.4);border-radius:12px;padding:8px 8px 8px 12px;margin:0 0 11px}
+.inst span{flex:1}.inst button{font:inherit;border:0;border-radius:9px;cursor:pointer;color:#fff}
+#instb{background:var(--acc);font-weight:600;padding:7px 14px}#instx{background:none;font-size:18px;padding:2px 8px;color:var(--mut)}
+[hidden]{display:none!important}
 .tip{font-size:12px;color:var(--mut);line-height:1.7;margin:0 0 16px}
 </style>
 <section id="panel"><div class="in">
   <h1>你折它干嘛</h1>
   <p class="sub">网页版漏液模拟器，非官方复刻，与同名鸿蒙应用无关。纯特效，退出即恢复。</p>
+  <div class="inst" id="inst" hidden><span id="instt">装成应用后是全屏，没有地址栏，离线也能开。</span><button id="instb">安装</button><button id="instx" aria-label="关闭">×</button></div>
   <div class="f"><div class="lb">裂痕样式</div>
     <div class="chips" id="style">
       <button data-v="0">发丝裂痕</button><button data-v="1">双激光线</button><button data-v="2">漏液</button><button data-v="3">半屏阵亡</button>
@@ -155,11 +160,12 @@ function generate(full){
  dirty=true;
 }
 /* 内外屏：屏幕面积明显变小 = 换到了外屏。最大面积记在本机，合着打开页面也认得出外屏。 */
-let outer=false,maxScr=0,maxVp=0,lastReal=0;
+let outer=false,maxScr=0,maxVp=0,lastReal=0,lastSwitch=0,prevScr=0,prevVp=0;
 try{maxScr=+localStorage.getItem('leaksim-scr')||0}catch(e){}
 function whichScreen(){const sa=screen.width*screen.height,va=innerWidth*innerHeight;
  if(sa>maxScr){maxScr=sa;try{localStorage.setItem('leaksim-scr',sa)}catch(e){}}
  if(va>maxVp)maxVp=va;
+ if((prevScr&&sa!=prevScr)||(prevVp&&Math.abs(va-prevVp)>prevVp*.2))lastSwitch=Date.now();prevScr=sa;prevVp=va;
  return sa<maxScr*.8||va<maxVp*.55}
 function realFold(){const now=Date.now();if(now-lastReal<600)return;lastReal=now;counted()}
 const shown=()=>mode=='setup'||!outer||S.both;
@@ -211,11 +217,12 @@ let folding=false;
 function fold(){if(folding)return;folding=true;stage.classList.add('fold');
  setTimeout(()=>{counted();setTimeout(()=>{stage.classList.remove('fold');setTimeout(()=>folding=false,460)},240)},470)}
 function say(m,ms){toast.textContent=m;toast.classList.add('on');setTimeout(()=>toast.classList.remove('on'),ms||3200)}
+function goFs(){try{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}}
 function arm(){broken=false;folds=0;press=null;seed=Date.now()%1e6;generate(false);clearTimeout(timer);
  if(S.trig=='time'){deadline=Date.now()+S.n*1000;timer=setTimeout(breakNow,S.n*1000)}
  if(S.trig=='now')timer=setTimeout(breakNow,700);ui()}
 function start(){mode='run';panel.classList.add('off');document.body.classList.add('run');document.body.classList.toggle('hints',!S.prank);arm();
- try{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}
+ goFs();
  if(S.prank)say('双击 = 折一次 · 按住 = 漏液扩散 · 返回键或左上角连点三下 = 设置',3800)}
 function setup(){mode='setup';clearTimeout(timer);panel.classList.remove('off');document.body.classList.remove('run');broken=true;press=null;generate(true);
  try{document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}catch(e){}}
@@ -223,7 +230,12 @@ setInterval(()=>{if(mode=='run'&&!broken&&S.trig=='time')ui()},250);
 const app=matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches;let fsWas=false;
 document.body.classList.toggle('fs',app);
 document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;document.body.classList.toggle('fs',on||app);
- if(!on&&fsWas&&mode=='run')setup();fsWas=on});
+ if(!on&&fsWas&&mode=='run'){const t=Date.now();
+  // 折叠屏换屏时浏览器会自己退出全屏，这不是用户按了返回键：前后一小段时间内屏幕变过就不回设置
+  setTimeout(()=>{if(mode=='run'&&!document.fullscreenElement&&!(lastSwitch>t-1500))setup()},900)}
+ fsWas=on});
+// 换屏丢掉的全屏，在下一次点按时补回来
+document.addEventListener('click',()=>{if(mode=='run'&&!app&&!document.fullscreenElement)goFs()},true);
 $('#bfold').addEventListener('click',fold);$('#breset').addEventListener('click',arm);$('#bset').addEventListener('click',setup);
 
 /* ---------- 输入 ---------- */
@@ -257,6 +269,17 @@ chips('#trig','trig',nl);
 [['thick',()=>dirty=true],['leak',()=>{blobs.forEach(b=>b.r=b.R*ls());dirty=true}],['n',nl]].forEach(([k,cb])=>{const el=$('#'+k);el.value=S[k];el.addEventListener('input',()=>{S[k]=+el.value;save();cb()})});
 $('#go').addEventListener('click',start);
 stage.className=S.axis;nl();resize();requestAnimationFrame(loop);
+/* ---------- 安装提示 ---------- */
+(()=>{const box=$('#inst'),btn=$('#instb');let ev=null,off=false;
+ try{off=localStorage.getItem('leaksim-inst')=='off'}catch(e){}
+ if(app||self!==top||off)return;
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;btn.hidden=false;$('#instt').textContent='装成应用后是全屏，没有地址栏，离线也能开。';box.hidden=false});
+ addEventListener('appinstalled',()=>box.hidden=true);
+ setTimeout(()=>{if(ev)return;btn.hidden=true;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  $('#instt').textContent=ios?'装成应用后是全屏，没有地址栏：分享按钮里有「添加到主屏幕」。':'装成应用后是全屏，没有地址栏：浏览器菜单里有「添加到主屏幕」或「安装应用」。';box.hidden=false},2500);
+ btn.addEventListener('click',()=>{if(!ev)return;ev.prompt();ev.userChoice.then(r=>{if(r.outcome=='accepted')box.hidden=true;ev=null;btn.hidden=true}).catch(()=>{})});
+ $('#instx').addEventListener('click',()=>{box.hidden=true;try{localStorage.setItem('leaksim-inst','off')}catch(e){}});
+})();
 try{if('serviceWorker' in navigator&&location.protocol=='https:'&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 })();
 </script>
