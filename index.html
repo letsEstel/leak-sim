@@ -98,6 +98,7 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:0;height:26px}
     </div>
     <div class="f"><div class="lb">折痕方向</div>
       <div class="chips two" id="axis"><button data-v="v">竖折 · 左右对开</button><button data-v="h">横折 · 上下翻盖</button></div></div>
+    <label class="sw"><input type="checkbox" id="both"><span>外屏也显示故障<small>默认只坏内屏：合上后外屏完好，展开又回来</small></span></label>
   </details>
   <div class="gow"><button id="go">开始</button></div>
   <p class="tip">返回键可以随时回到这里。双击屏幕也算折一次；故障出现后按住屏幕，漏液会从指尖扩散。整蛊模式下没有按钮，左上角连点三下是设置。添加到主屏幕后是全屏应用，没有地址栏。<span id="ptip"></span></p>
@@ -106,7 +107,7 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:0;height:26px}
 <script>
 (()=>{
 const $=s=>document.querySelector(s), stage=$('#stage'), panel=$('#panel'), toast=$('#toast');
-const S={style:2,thick:50,leak:50,trig:'fold',n:3,axis:'v',prank:false};
+const S={style:2,thick:50,leak:50,trig:'fold',n:3,axis:'v',prank:false,both:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('leaksim')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('leaksim',JSON.stringify(S))}catch(e){}};
 
@@ -153,14 +154,24 @@ function generate(full){
  if(full)blobs.forEach(b=>b.r=b.R*ls());
  dirty=true;
 }
-function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);
+/* 内外屏：屏幕面积明显变小 = 换到了外屏。最大面积记在本机，合着打开页面也认得出外屏。 */
+let outer=false,maxScr=0,maxVp=0,lastReal=0;
+try{maxScr=+localStorage.getItem('leaksim-scr')||0}catch(e){}
+function whichScreen(){const sa=screen.width*screen.height,va=innerWidth*innerHeight;
+ if(sa>maxScr){maxScr=sa;try{localStorage.setItem('leaksim-scr',sa)}catch(e){}}
+ if(va>maxVp)maxVp=va;
+ return sa<maxScr*.8||va<maxVp*.55}
+function realFold(){const now=Date.now();if(now-lastReal<600)return;lastReal=now;counted()}
+const shown=()=>mode=='setup'||!outer||S.both;
+function resize(){const was=outer;outer=whichScreen();if(was&&!outer&&mode=='run')realFold();
+ W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);
  stage.style.setProperty('--W',W+'px');stage.style.setProperty('--H',H+'px');
  [master,...views].forEach(c=>{c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)});
  L=S.axis=='v'?H:W;C=(S.axis=='v'?W:H)/2;generate(true)}
 function line(pts,dx){ctx.beginPath();pts.forEach((p,i)=>{const q=P(p[0],p[1]+(dx||0));i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke()}
 function draw(t){
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
- if(broken){const k=tk();ctx.lineCap='round';ctx.lineJoin='round';
+ if(broken&&shown()){const k=tk();ctx.lineCap='round';ctx.lineJoin='round';
   if(S.style==3){const far=(S.axis=='v'?W:H)/2;ctx.fillStyle='rgba(2,2,6,.95)';
    const a=P(0,0),b=P(L,deadSign*far);ctx.fillRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]));
    bands.forEach(q=>{ctx.globalAlpha=q.a*(.7+.3*Math.sin(t/300+q.d));ctx.strokeStyle=q.c;ctx.lineWidth=q.w*k;line([[0,deadSign*q.d],[L,deadSign*q.d]])});ctx.globalAlpha=1}
@@ -194,7 +205,7 @@ let deadline=0;
 function ui(){const c=$('#cnt');
  c.textContent=broken?'已故障':S.trig=='fold'?`${Math.min(folds,S.n)} / ${S.n} 次`:S.trig=='time'?`${Math.max(0,Math.ceil((deadline-Date.now())/1000))} 秒`:'…'}
 function breakNow(){if(broken)return;broken=true;blobs.forEach(b=>{b.r=0;b.cap=b.R*1.5});dirty=true;ui();
- stage.classList.remove('glitch');void stage.offsetWidth;stage.classList.add('glitch')}
+ if(shown()){stage.classList.remove('glitch');void stage.offsetWidth;stage.classList.add('glitch')}}
 function counted(){folds++;if(mode=='run'&&!broken&&S.trig=='fold'&&folds>=S.n)breakNow();ui()}
 let folding=false;
 function fold(){if(folding)return;folding=true;stage.classList.add('fold');
@@ -219,7 +230,7 @@ $('#bfold').addEventListener('click',fold);$('#breset').addEventListener('click'
 let down=null,lastTap=0,corner=[],holdT=0;
 stage.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};
  clearTimeout(holdT);
- if(broken)holdT=setTimeout(()=>{if(!down)return;const u=S.axis=='v'?down.y:down.x,d=(S.axis=='v'?down.x:down.y)-C;
+ if(broken&&shown())holdT=setTimeout(()=>{if(!down)return;const u=S.axis=='v'?down.y:down.x,d=(S.axis=='v'?down.x:down.y)-C;
   if(blobs.length>16)blobs.splice(blobs.findIndex(b=>b.user),1);
   press=mkBlob(Math.random,u,d,6);press.user=1;press.cap=0;blobs.push(press)},200)});
 const up=e=>{clearTimeout(holdT);const held=press;press=null;if(!down)return;const now=performance.now(),dt=now-down.t,x=down.x,y=down.y;down=null;
@@ -229,15 +240,17 @@ const up=e=>{clearTimeout(holdT);const held=press;press=null;if(!down)return;con
 stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',()=>{clearTimeout(holdT);press=null;down=null});
 addEventListener('keydown',e=>{if(e.key=='f'||e.key=='F')fold();if(e.key=='Escape'&&mode=='run')setup()});
 addEventListener('resize',resize);addEventListener('contextmenu',e=>e.preventDefault());
+$('#ptip').textContent=' 折叠屏上，真的合上再展开也算一次折叠。';
 const dp=navigator.devicePosture;
-if(dp&&dp.addEventListener){let was=false;$('#ptip').textContent=' 在能感知铰链的折叠屏上，真的合上再展开也算一次折叠。';
- dp.addEventListener('change',()=>{if(dp.type=='folded')was=true;else if(was){was=false;counted()}})}
+if(dp&&dp.addEventListener){let was=false;
+ dp.addEventListener('change',()=>{if(dp.type=='folded')was=true;else if(was){was=false;realFold()}})}
 
 /* ---------- 设置面板 ---------- */
 function chips(id,key,cb){const box=$(id),sync=()=>box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v)==String(S[key])));
  box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v;sync();save();cb&&cb()});sync()}
 const nl=()=>{$('#trig [data-v=fold]').textContent=`折 ${S.n} 次后`;$('#trig [data-v=time]').textContent=`${S.n} 秒后`;$('#n').style.visibility=S.trig=='now'?'hidden':'visible'};
 const pk=$('#prank');pk.checked=!!S.prank;pk.addEventListener('change',()=>{S.prank=pk.checked;save()});
+const bo=$('#both');bo.checked=!!S.both;bo.addEventListener('change',()=>{S.both=bo.checked;save();dirty=true});
 chips('#style','style',()=>generate(true));
 chips('#axis','axis',()=>{stage.className=S.axis;resize()});
 chips('#trig','trig',nl);
